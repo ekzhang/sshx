@@ -174,3 +174,29 @@ async fn echo_task(
     }
     Ok(())
 }
+
+#[cfg(all(test, target_os = "linux"))]
+mod tests {
+    use std::time::Duration;
+
+    use super::{mpsc, shell_task, Encrypt, Result, Sid};
+
+    #[tokio::test]
+    async fn shell_exit_is_not_an_io_error() -> Result<()> {
+        let (_shell_tx, shell_rx) = mpsc::channel(1);
+        let (output_tx, _output_rx) = mpsc::channel(1);
+
+        tokio::time::timeout(
+            Duration::from_secs(5),
+            shell_task(
+                Sid(1),
+                Encrypt::new("test"),
+                "/bin/true",
+                shell_rx,
+                output_tx,
+            ),
+        )
+        .await??;
+        Ok(())
+    }
+}

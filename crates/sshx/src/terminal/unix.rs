@@ -131,7 +131,13 @@ impl AsyncRead for Terminal {
         cx: &mut Context<'_>,
         buf: &mut io::ReadBuf<'_>,
     ) -> Poll<io::Result<()>> {
-        self.project().master_read.poll_read(cx, buf)
+        let result = self.project().master_read.poll_read(cx, buf);
+        // Linux returns EIO on PTY hangup instead of EOF.
+        #[cfg(target_os = "linux")]
+        if matches!(&result, Poll::Ready(Err(err)) if err.raw_os_error() == Some(nix::libc::EIO)) {
+            return Poll::Ready(Ok(()));
+        }
+        result
     }
 }
 
